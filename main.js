@@ -109,9 +109,9 @@ function syncGeometry() {
     /* ONE shared flat ring on desktop and mobile alike (mirrored behavior);
        desktop focus-ring moons run slightly larger */
     GEO.pscale = desktopMQ.matches ? 1.5 : 1.2;
-    GEO.mscale = desktopMQ.matches ? 1.2 : 1;
+    GEO.mscale = desktopMQ.matches ? 2.3 : 1;   /* desktop: larger moons for icon + name */
     const pR = planetR0 * GEO.pscale;
-    const ideal = sunR + pR + 60;   // wide sun-to-orbit spacing
+    const ideal = sunR + pR + 62;   // room for the enlarged planet labels
     const maxFit = R - pR - 8;
     const minRing = sunR * 0.92;   // fallback: graze the avatar's outer edge
     const L1 = Math.max(minRing, Math.min(ideal, maxFit));
@@ -194,7 +194,7 @@ const worlds = CATS.map((cat, ci) => {
     moon.style.setProperty('--size', '34px');
     moon.style.setProperty('--c', cat.color);   // no longer inherits from the planet wrap
     moon.setAttribute('aria-label', m.name);
-    moon.innerHTML = `<svg class="icon"><use href="#i-${m.icon}"/></svg>`;
+    moon.innerHTML = `<svg class="icon"><use href="#i-${m.icon}"/></svg><span class="moon-name">${m.name}</span>`;
     const kMoon = FLAT.findIndex(nd => nd.ci === ci && !nd.isPlanet && nd.mi === mi);
     moon.addEventListener('click', e => {
       e.stopPropagation();   // don't let the planet's click handler swallow this
@@ -754,6 +754,7 @@ function layout(t, dt) {
         w.labelEl.textContent = e > 0.6 ? cat.planet.name : cat.label;
         w.labelEl.style.whiteSpace = 'normal';
         w.labelEl.style.maxWidth = ((cat.psize * ps * sF) * 1.06 / sF) + 'px';   // = 106% of planet width: fits the longest single word
+        w.labelEl.style.fontSize = '0.6rem';   /* focus label: same as the sun-sized text, not the enlarged main label */
       }
     } else {
       w.wrap.style.transform =
@@ -765,6 +766,7 @@ function layout(t, dt) {
         w.labelEl.textContent = cat.label;
         w.labelEl.style.whiteSpace = '';      // restore base CSS
         w.labelEl.style.maxWidth = '';
+        w.labelEl.style.fontSize = '';        // restore enlarged main-screen label
       }
     }
 
@@ -813,13 +815,22 @@ function layout(t, dt) {
         const n = cat.moons.length;
         const planetHalfVis = ((cat.psize / 2) * ps) * sF;
         const moonVisR = (17 * ms) * (cat.psize / 34) * 1.18;
-        const ringR = planetHalfVis + 26 + moonVisR;
+        /* desktop: wide ring, but never past the actual screen edges
+           (measured per frame, so browser zoom can't clip the moons) */
+        const rect = cosmos.getBoundingClientRect();
+        const cxg = rect.left + rect.width / 2, cyg = rect.top + rect.height / 2;
+        const avail = Math.min(cyg - 8, rect.bottom - cyg - 8, cxg - rect.left - 8, rect.right - cxg - 8);
+        const ringGap = desktopMQ.matches
+          ? Math.max(24, Math.min((R - planetHalfVis - 8) * 0.5, avail - planetHalfVis - 2 * moonVisR - 6))
+          : 26;
+        const ringR = planetHalfVis + ringGap + moonVisR;
         const ra = (mi * (Math.PI * 2) / n) + ci * 0.9 + ringScroll + t * 0.12 * dir;
         mx += (Math.sin(ra) * ringR - mx) * e;
         my += (-Math.cos(ra) * ringR - my) * e;
         ms += ((cat.psize / 34) * 1.18 - ms) * e;
         mOp = 1;   // ring moons sit at the center: never behind the sun's glass
         el.style.zIndex = '29';
+
       } else {
         el.style.zIndex = String(mz);
       }
